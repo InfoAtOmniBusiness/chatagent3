@@ -1,0 +1,41 @@
+# Caddyfile for Voice Agent reverse proxy with automatic HTTPS
+
+{
+    # Global options
+    auto_https off
+}
+
+# Development/local setup (HTTP only)
+:80 {
+    # Serve frontend
+    reverse_proxy frontend:80
+}
+
+# Production setup with HTTPS (uncomment and configure)
+# {$PUBLIC_URL} {
+#     # Automatic HTTPS with Let's Encrypt
+#     
+#     # Serve frontend
+#     reverse_proxy frontend:80
+#     
+#     # Enable compression
+#     encode gzip
+#     
+#     # Security headers
+#     header {
+#         # Enable HSTS
+#         Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+#         # Prevent clickjacking
+#         X-Frame-Options "SAMEORIGIN"
+#         # Prevent MIME sniffing
+#         X-Content-Type-Options "nosniff"
+#         # Enable XSS protection
+#         X-XSS-Protection "1; mode=block"
+#     }
+#     
+#     # Logging
+#     log {
+#         output file /data/access.log
+#         format json
+#     }
+# }

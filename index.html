@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Agent</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎙️ Voice Agent</h1>
+            <div class="status" id="status">
+                <span class="status-dot"></span>
+                <span id="status-text">Connecting...</span>
+            </div>
+        </header>
+
+        <main>
+            <div class="conversation-panel">
+                <div class="conversation-header">
+                    <h2>Conversation</h2>
+                    <button id="clear-btn" class="btn-secondary">Clear</button>
+                </div>
+                <div class="conversation-content" id="conversation">
+                    <div class="message-placeholder">
+                        Click the microphone button below to start talking
+                    </div>
+                </div>
+            </div>
+
+            <div class="controls-panel">
+                <div class="current-transcript" id="current-transcript"></div>
+                
+                <div class="controls">
+                    <button id="talk-btn" class="talk-button" disabled>
+                        <svg class="mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                            <line x1="12" y1="19" x2="12" y2="23"></line>
+                            <line x1="8" y1="23" x2="16" y2="23"></line>
+                        </svg>
+                        <span class="talk-text">Click to Talk</span>
+                    </button>
+                </div>
+
+                <div class="help-text">
+                    Click and hold to speak, release to send
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

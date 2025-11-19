@@ -1,0 +1,132 @@
+version: '3.8'
+
+services:
+  # Ollama LLM service
+  ollama:
+    image: ollama/ollama:latest
+    container_name: voice-agent-ollama
+    volumes:
+      - ./data/ollama:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+    ports:
+      - "127.0.0.1:11434:11434"  # Only expose to localhost
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    # Pull model on startup
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama serve &
+        sleep 5
+        ollama pull ${LLM_MODEL_NAME:-llama3.1:8b}
+        wait
+
+  # Whisper.cpp STT service
+  stt:
+    build:
+      context: ./stt
+      dockerfile: Dockerfile
+    container_name: voice-agent-stt
+    volumes:
+      - ./data/whisper-models:/models
+    environment:
+      - WHISPER_MODEL_SIZE=${WHISPER_MODEL_SIZE:-small.en}
+      - WHISPER_THREADS=${WHISPER_THREADS:-4}
+    ports:
+      - "127.0.0.1:8001:8001"  # Only expose to localhost
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Kokoro TTS service
+  tts:
+    build:
+      context: ./tts
+      dockerfile: Dockerfile
+    container_name: voice-agent-tts
+    volumes:
+      - ./data/tts-models:/models
+    environment:
+      - TTS_VOICE_ID=${TTS_VOICE_ID:-en-default-1}
+      - HOST=0.0.0.0
+      - PORT=8002
+    ports:
+      - "127.0.0.1:8002:8002"  # Only expose to localhost
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Orchestrator service
+  orchestrator:
+    build:
+      context: ./orchestrator
+      dockerfile: Dockerfile
+    container_name: voice-agent-orchestrator
+    depends_on:
+      - ollama
+      - stt
+      - tts
+    volumes:
+      - ./data/logs:/app/logs
+    environment:
+      - LLM_BASE_URL=http://ollama:11434
+      - LLM_MODEL_NAME=${LLM_MODEL_NAME:-llama3.1:8b}
+      - LLM_TEMPERATURE=${LLM_TEMPERATURE:-0.7}
+      - LLM_NUM_CTX=${LLM_NUM_CTX:-4096}
+      - LLM_NUM_THREAD=${LLM_NUM_THREAD:-8}
+      - WHISPER_URL=http://stt:8001
+      - WHISPER_MODEL_SIZE=${WHISPER_MODEL_SIZE:-small.en}
+      - TTS_URL=http://tts:8002
+      - TTS_VOICE_ID=${TTS_VOICE_ID:-en-default-1}
+      - SYSTEM_PROMPT=${SYSTEM_PROMPT:-You are a helpful, friendly real-time voice assistant. Keep your responses concise and conversational.}
+      - LOG_TRANSCRIPTS=${LOG_TRANSCRIPTS:-false}
+      - LOG_DIR=/app/logs
+      - HOST=0.0.0.0
+      - PORT=8000
+      - PUBLIC_URL=${PUBLIC_URL:-http://localhost}
+    ports:
+      - "127.0.0.1:8000:8000"  # Only expose to localhost
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Frontend web UI
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: voice-agent-frontend
+    depends_on:
+      - orchestrator
+    ports:
+      - "127.0.0.1:8080:80"  # Only expose to localhost
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  ollama-data:
+  whisper-models:
+  tts-models:
+  logs:
+
+networks:
+  default:
+    name: voice-agent-network

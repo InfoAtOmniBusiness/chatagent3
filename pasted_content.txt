@@ -1,0 +1,144 @@
+     - `WHISPER_MODEL_SIZE=small.en`
+     - `TTS_VOICE_ID=en-default-1`
+     - `SYSTEM_PROMPT=You are a helpful, friendly real-time voice assistant...`
+     - `LOG_TRANSCRIPTS=false`
+     - `PUBLIC_URL=https://voice.my-domain.com`
+   - Expose port 8000 (or similar) for HTTP/WebSocket.
+
+3. `stt` (whisper.cpp)
+   - Dockerfile or image that:
+     - Downloads the Whisper model specified by `WHISPER_MODEL_SIZE` if not present.
+     - Runs whisper.cpp server with that model.
+   - Env:
+     - `WHISPER_MODEL_SIZE=small.en`
+
+4. `tts` (Kokoro)
+   - Dockerfile wrapping Kokoro TTS.
+   - Env:
+     - `TTS_VOICE_ID=en-default-1`
+
+5. `frontend`
+   - Static web server (nginx or similar) serving built frontend assets.
+   - Proxy WebSocket traffic to `orchestrator`.
+
+6. `reverse_proxy` (optional but recommended)
+   - nginx or Caddy.
+   - Responsibilities:
+     - HTTP → HTTPS redirect.
+     - TLS termination (Let’s Encrypt).
+     - Routes:
+       - `/` → `frontend`
+       - `/ws` (or similar) → `orchestrator` WebSocket endpoint.
+   - Provide a working example config.
+
+**Environment configuration**
+
+Provide `.env.example` with documented variables:
+
+- `LLM_BASE_URL=http://ollama:11434`
+- `LLM_MODEL_NAME=llama3.1:8b`
+- `WHISPER_URL=http://stt:PORT`
+- `WHISPER_MODEL_SIZE=small.en`
+- `TTS_URL=http://tts:PORT`
+- `TTS_VOICE_ID=en-default-1`
+- `SYSTEM_PROMPT=You are a helpful real-time voice assistant...`
+- `LOG_TRANSCRIPTS=false`
+- `PUBLIC_URL=https://voice.my-domain.com`
+
+====================================
+PERFORMANCE & TUNING (CPU-ONLY)
+====================================
+
+- Optimize all services for CPU-only.
+
+Ollama (LLM):
+
+- Use a quantized `llama3.1:8b` model suitable for CPU.
+- Tune threads:
+  - Expose config for `num_thread` via env (e.g., 8–12).
+- Use `num_ctx ~ 4096` by default.
+- Document tradeoffs:
+  - Smaller model / lower context → faster.
+  - Larger model / more context → slower.
+
+Whisper (STT):
+
+- Default: `small.en`
+- Document that `base` is faster but slightly lower quality; `medium`/`large` are slower but better.
+
+TTS (Kokoro):
+
+- Make sure inference is optimized (ONNX, etc.).
+- Target low-latency for short text segments.
+
+End-to-end latency goal:
+
+- For short utterances:
+  - End-of-speech → first TTS audio chunk: ~1 second or better on this VPS.
+
+====================================
+DELIVERABLES
+====================================
+
+1. `docker-compose.yml` orchestrating:
+   - `ollama`
+   - `orchestrator`
+   - `stt`
+   - `tts`
+   - `frontend`
+   - `reverse_proxy` (optional)
+
+2. Dockerfiles for:
+   - `orchestrator` (Python / FastAPI)
+   - `frontend` (build and serve static assets) or nginx config
+   - `stt` (whisper.cpp)
+   - `tts` (Kokoro)
+
+3. Backend code (Python):
+   - Orchestrator service with:
+     - WebSocket endpoints for bi-directional audio + text.
+     - LLM client for Ollama chat API with streaming.
+     - STT client for whisper.cpp.
+     - TTS client for Kokoro TTS.
+   - Conversation state management.
+
+4. Frontend code:
+   - Single-page app that:
+     - Captures microphone audio.
+     - Streams audio to backend via WebSocket.
+     - Displays partial and final transcripts.
+     - Displays assistant responses.
+     - Plays back streamed audio.
+
+5. Reverse proxy configuration (nginx or Caddy) for:
+   - TLS termination (Let’s Encrypt).
+   - Correct WebSocket upgrade headers and routing.
+
+6. `README.md` with:
+   - High-level ASCII architecture diagram.
+   - Step-by-step setup:
+     - Prereqs: install Docker and docker-compose.
+     - Clone repo.
+     - `cp .env.example .env` & fill in values.
+     - `docker compose up -d`.
+   - How to:
+     - Change Ollama model (e.g., swap to a different model).
+     - Change Whisper model size.
+     - Change TTS voice.
+     - Toggle transcript logging and where logs are stored.
+   - Resource usage expectations and basic tuning tips.
+
+====================================
+EXPECTED BEHAVIOR (END-TO-END)
+====================================
+
+Once everything is set up and `docker compose up -d` has been run, I should be able to:
+
+1. Visit the configured PUBLIC_URL in my browser (e.g., `https://voice.my-domain.com`).
+2. Click a button to start talking.
+3. See my speech appear as live partial text, then as a final transcript when I stop.
+4. After I stop talking, hear the assistant’s response start within about a second.
+5. See the assistant’s text response appear in the UI in near real-time as it’s spoken.
+6. Have this conversation continue over multiple turns, with context preserved.
+
+Design, code, and document this as a solid foundation that I can extend later (for tools, function calling, different voices/models, etc.).
